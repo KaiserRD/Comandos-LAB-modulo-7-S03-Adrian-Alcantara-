@@ -1,0 +1,157 @@
+Comandos usados practica 1: 
+maquina 1
+sudo dnf install nfs-utils -y
+
+sudo systemctl enable --now nfs-server
+
+sudo mkdir /OS3
+
+CD /OS3
+
+cd /OS3
+
+sudo touch Adrian{1..100}.txt
+
+sudo chmod -R 777 /OS3
+
+sudo chown -R nobody:nobody /OS3
+
+sudo nano /etc/exports
+
+sudo exportfs -arv
+
+sudo firewall-cmd --add-service=nfs --permanent
+
+sudo firewall-cmd --add-service=rpc-bind --permanent
+
+sudo firewall-cmd --add-service=mountd --permanent
+
+sudo firewall-cmd --reload
+
+ip a
+
+maquina 2
+sudo dnf install nfs-utils -y
+
+sudo mkdir -p /mnt/OS3_cliente
+
+sudo mount -t nfs 10.0.0.116:/OS3 /mnt/OS3_cliente
+
+sudo nano /etc/fstab
+10.0.0.116:/OS3    /mnt/OS3_cliente    nfs    defaults    0 0
+
+ls /mnt/OS3_cliente
+
+sudo reboot
+
+ls /mnt/OS3_cliente
+============================================
+
+Comandos usados practica 2: 
+sudo dnf install samba samba-common samba-client -y
+
+sudo systemctl enable --now smb nmb
+
+sudo groupadd gruposamba
+
+sudo useradd -M -s /sbin/nologin -g gruposamba usuariosamba
+
+sudo smbpasswd -a usuariosamba
+
+sudo mkdir -p /srv/samba/compartido
+
+sudo chown -R root:gruposamba /srv/samba/compartido
+
+sudo chmod -R 770 /srv/samba/compartido
+
+sudo chcon -t samba_share_t /srv/samba/compartido
+
+sudo -i
+
+cd /srv/samba/compartido
+
+sudo touch adrian{1..100}
+
+nano /etc/samba/smb.conf
+[Compartido]
+    path = /srv/samba/compartido
+    valid users = @gruposamba
+    guest ok = no
+    writable = yes
+    browsable = yes
+
+sudo systemctl restart smb nmb
+
+sudo firewall-cmd --add-service=samba --permanent
+
+sudo firewall-cmd --reload
+
+cd ..
+
+exit
+
+sudo chown -R root:gruposamba /srv/samba/compartido
+
+sudo chmod -R 770 /srv/samba/compartido
+
+sudo chcon -R -t samba_share_t /srv/samba/compartido
+
+sudo systemctl restart smb nmb
+
+cat /srv/samba/compartido/adrian99.txt
+============================================
+
+Comandos usados practica 3: Creacion de controlador de Dominio con cliente Windows 
+setenforce 0
+systemctl stop firewalld
+systemctl disable firewalld
+systemctl stop ststemd-resolved dnsmasq
+systemctl stop stystemd-resolved dnsmasq
+systemctl stop systemd-resolved dnsmasq
+systemctl disable systemd-resolved dnsmasq
+rm -f /etc/resolv.conf
+nano /etc/resolv.conf
+dnf install samba samba-dc samba-client krb5-server -y
+systemctl smb nmb
+systemctlstop  smb nmb
+systemctl stop  smb nmb
+rm -rf /etc/samba/smb.conf
+rm -rf /var/lib/samba/private/*
+samba-tool domain provision --use-rfc2307 --interactive
+ln -sf /var/lib/samba/private/krb5.conf /etc/kbr5.conf
+systemctl stop krb5kdc
+systemctl disable krb5kdc
+samba-tool user create lanegracubana 20252203
+samba-tool domain passwordsettings set --complexity=off
+samba-tool domain passwordsettings set --min-pwd-length=4
+samba-tool user create lanegracubana 20252203
+systemctl unmask samba
+systemctl enable --now samba
+systemctl status samba
+ss -tulpn | grep :53
+systemctl stop systemd-resolved
+systemctl stop dnsmasq
+killall -9 samba smbd nmbd
+systemctl restart samba
+systemctl status samba
+systemctl stop systemd-resolved
+systemctl restart samba
+systemctl status samba
+systemctl stop systemd-resolved.service
+systemctl stop systemd-resolved-monitor
+systemctl stop systemd-resolved-monitor.socket
+systemctl stop systemd-resolved-varlink.socket
+systemctl disable systemd-resolved-varlink.socket
+systemctl disable systemd-resolved-monitor.socket
+systemctl disable systemd-resolved.service
+systemctl restart samba
+systemctl status samba
+systemctl stop krb5kdc
+systemctl disable krb5kdc
+ln -sf /var/lib/samba/private/krb5.conf /etc/krb5.conf
+systemctl restart samba
+systemctl status samba
+
+ windows
+ncpa.cpl
+============================================
