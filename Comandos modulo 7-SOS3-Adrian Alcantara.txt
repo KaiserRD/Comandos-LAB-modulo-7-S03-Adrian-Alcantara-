@@ -1,78 +1,85 @@
 Comandos usados practica 1: 
 maquina 1
+# Instalar el paquete de utilidades NFS
 sudo dnf install nfs-utils -y
 
+# Habilitar e iniciar el servicio del servidor NFS
 sudo systemctl enable --now nfs-server
 
+# Crear la carpeta a compartir y entrar en ella
 sudo mkdir /OS3
-
-CD /OS3
-
 cd /OS3
 
+# Crear 100 archivos de prueba
 sudo touch Adrian{1..100}.txt
 
+# Asignar permisos totales y cambiar el propietario a nobody (estándar para NFS)
 sudo chmod -R 777 /OS3
-
 sudo chown -R nobody:nobody /OS3
 
+# Editar el archivo de exportaciones para declarar la carpeta compartida
 sudo nano /etc/exports
+# (Deberás agregar algo como: /OS3  10.0.0.0/24(rw,sync,no_root_squash))
 
+# Aplicar los cambios en el archivo de exportaciones
 sudo exportfs -arv
 
+# Configurar el firewall para permitir el tráfico de NFS
 sudo firewall-cmd --add-service=nfs --permanent
-
 sudo firewall-cmd --add-service=rpc-bind --permanent
-
 sudo firewall-cmd --add-service=mountd --permanent
-
 sudo firewall-cmd --reload
 
+# Verificar tu IP para usarla en el cliente
 ip a
 
 maquina 2
+# Instalar las utilidades NFS en el cliente
 sudo dnf install nfs-utils -y
 
+# Crear el punto de montaje local
 sudo mkdir -p /mnt/OS3_cliente
 
+# Montar manualmente la carpeta de red (Asegúrate de que la IP sea la correcta)
 sudo mount -t nfs 10.0.0.116:/OS3 /mnt/OS3_cliente
 
+# Configurar el montaje automático al reiniciar
 sudo nano /etc/fstab
-10.0.0.116:/OS3    /mnt/OS3_cliente    nfs    defaults    0 0
+# (Añadir: 10.0.0.116:/OS3    /mnt/OS3_cliente    nfs    defaults    0 0)
 
+# Verificar que los archivos están ahí, reiniciar y volver a verificar
 ls /mnt/OS3_cliente
-
 sudo reboot
-
 ls /mnt/OS3_cliente
 ============================================
 
 Comandos usados practica 2: 
+# Instalar los paquetes de Samba
 sudo dnf install samba samba-common samba-client -y
 
+# Habilitar e iniciar los servicios smb y nmb
 sudo systemctl enable --now smb nmb
 
+# Crear el grupo de seguridad y el usuario sin acceso de consola (-s /sbin/nologin)
 sudo groupadd gruposamba
-
 sudo useradd -M -s /sbin/nologin -g gruposamba usuariosamba
 
+# Asignar una contraseña de Samba al usuario
 sudo smbpasswd -a usuariosamba
 
+# Crear el directorio que se va a compartir
 sudo mkdir -p /srv/samba/compartido
 
+# Crear los 100 archivos de prueba directamente en la ruta (evita usar sudo -i innecesariamente)
+sudo touch /srv/samba/compartido/adrian{1..100}.txt
+
+# Asignar propietario, permisos y contexto de SELinux de una sola vez
 sudo chown -R root:gruposamba /srv/samba/compartido
-
 sudo chmod -R 770 /srv/samba/compartido
+sudo chcon -R -t samba_share_t /srv/samba/compartido
 
-sudo chcon -t samba_share_t /srv/samba/compartido
-
-sudo -i
-
-cd /srv/samba/compartido
-
-sudo touch adrian{1..100}
-
-nano /etc/samba/smb.conf
+# Editar la configuración de Samba
+sudo nano /etc/samba/smb.conf
 [Compartido]
     path = /srv/samba/compartido
     valid users = @gruposamba
@@ -80,78 +87,69 @@ nano /etc/samba/smb.conf
     writable = yes
     browsable = yes
 
-sudo systemctl restart smb nmb
-
+# Configurar el firewall para Samba
 sudo firewall-cmd --add-service=samba --permanent
-
 sudo firewall-cmd --reload
 
-cd ..
-
-exit
-
-sudo chown -R root:gruposamba /srv/samba/compartido
-
-sudo chmod -R 770 /srv/samba/compartido
-
-sudo chcon -R -t samba_share_t /srv/samba/compartido
-
+# Reiniciar los servicios para que tomen la configuración de smb.conf
 sudo systemctl restart smb nmb
 
+# Comprobar que los archivos se crearon correctamente
 cat /srv/samba/compartido/adrian99.txt
 ============================================
 
 Comandos usados practica 3: Creacion de controlador de Dominio con cliente Windows 
-setenforce 0
-systemctl stop firewalld
-systemctl disable firewalld
-systemctl stop ststemd-resolved dnsmasq
-systemctl stop stystemd-resolved dnsmasq
-systemctl stop systemd-resolved dnsmasq
-systemctl disable systemd-resolved dnsmasq
-rm -f /etc/resolv.conf
-nano /etc/resolv.conf
-dnf install samba samba-dc samba-client krb5-server -y
-systemctl smb nmb
-systemctlstop  smb nmb
-systemctl stop  smb nmb
-rm -rf /etc/samba/smb.conf
-rm -rf /var/lib/samba/private/*
-samba-tool domain provision --use-rfc2307 --interactive
-ln -sf /var/lib/samba/private/krb5.conf /etc/kbr5.conf
-systemctl stop krb5kdc
-systemctl disable krb5kdc
-samba-tool user create lanegracubana 20252203
-samba-tool domain passwordsettings set --complexity=off
-samba-tool domain passwordsettings set --min-pwd-length=4
-samba-tool user create lanegracubana 20252203
-systemctl unmask samba
-systemctl enable --now samba
-systemctl status samba
-ss -tulpn | grep :53
-systemctl stop systemd-resolved
-systemctl stop dnsmasq
-killall -9 samba smbd nmbd
-systemctl restart samba
-systemctl status samba
-systemctl stop systemd-resolved
-systemctl restart samba
-systemctl status samba
-systemctl stop systemd-resolved.service
-systemctl stop systemd-resolved-monitor
-systemctl stop systemd-resolved-monitor.socket
-systemctl stop systemd-resolved-varlink.socket
-systemctl disable systemd-resolved-varlink.socket
-systemctl disable systemd-resolved-monitor.socket
-systemctl disable systemd-resolved.service
-systemctl restart samba
-systemctl status samba
-systemctl stop krb5kdc
-systemctl disable krb5kdc
-ln -sf /var/lib/samba/private/krb5.conf /etc/krb5.conf
-systemctl restart samba
-systemctl status samba
+# Poner SELinux en modo permisivo y apagar el firewall 
+sudo setenforce 0
+sudo systemctl stop firewalld
+sudo systemctl disable firewalld
 
- windows
+# Liberar el puerto 53 (DNS). Se detiene y deshabilita systemd-resolved
+sudo systemctl stop systemd-resolved
+sudo systemctl disable systemd-resolved
+
+# Eliminar el resolv.conf actual y crear uno nuevo apuntando a localhost
+sudo rm -f /etc/resolv.conf
+sudo nano /etc/resolv.conf
+# (Debes agregar: nameserver 127.0.0.1)
+
+# --- INSTALACIÓN Y LIMPIEZA ---
+# Instalar los paquetes necesarios para el controlador de dominio
+sudo dnf install samba samba-dc samba-client krb5-server -y
+
+# Detener servicios estándar de Samba/Kerberos para que AD DC tome el control
+sudo systemctl stop smb nmb krb5kdc
+sudo systemctl disable smb nmb krb5kdc
+
+# Borrar configuraciones por defecto de Samba para hacer una instalación limpia
+sudo rm -rf /etc/samba/smb.conf
+sudo rm -rf /var/lib/samba/private/*
+
+# --- PROVISIONAMIENTO DEL DOMINIO ---
+# Crear el dominio de forma interactiva
+sudo samba-tool domain provision --use-rfc2307 --interactive
+
+# Enlazar el archivo Kerberos generado por Samba al sistema (Corregido error de tipeo)
+sudo ln -sf /var/lib/samba/private/krb5.conf /etc/krb5.conf
+
+# --- CONFIGURACIÓN DE POLÍTICAS Y USUARIOS ---
+# Bajar la complejidad de contraseñas ANTES de crear al usuario para evitar errores
+sudo samba-tool domain passwordsettings set --complexity=off
+sudo samba-tool domain passwordsettings set --min-pwd-length=4
+
+# Crear el usuario en el dominio
+sudo samba-tool user create lanegracubana 20252203
+
+# --- ARRANQUE DEL CONTROLADOR ---
+# Desbloquear, habilitar e iniciar el servicio Samba principal (AD DC)
+sudo systemctl unmask samba
+sudo systemctl enable --now samba
+
+# Comprobar estado del servicio y verificar que el puerto 53 esté escuchando
+sudo systemctl status samba
+ss -tulpn | grep :53
+
+# --- CLIENTE WINDOWS ---
+# Ejecutar este comando en la ventana Ejecutar (Win+R) de Windows para ir a Conexiones de Red
 ncpa.cpl
 ============================================
